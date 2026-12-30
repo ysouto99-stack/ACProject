@@ -47,3 +47,19 @@ input[type=file]{display:none}
 .msg{font-weight:700;min-height:1.5em}
 ul{list-style:none}li{padding:8px 0;border-bottom:1px solid var(--line)}
 @media(prefers-reduced-motion:no-preference){button:active{transform:scale(.98)}.sos:active{transform:translateX(-50%) scale(.98)}}
+.grid.menu button{min-height:150px;border-color:var(--line)}
+.photo{width:var(--ico);height:var(--ico);object-fit:cover;border-radius:12px}
+.show .photo{width:calc(var(--ico) * 2);height:calc(var(--ico) * 2)}
+.row .photo{width:36px;height:36px}
+.level{min-height:80px;font-size:1.3rem;font-weight:700}
+.l0{background:var(--c1)}.l1{background:var(--c2)}.l2{background:var(--c3)}
+.done{opacity:.6}
+.tokens{display:flex;flex-wrap:wrap;gap:8px}.tokens img{width:36px;height:36px}.tokens .off{filter:grayscale(1);opacity:.25}
+.breath{display:grid;place-items:center;height:300px}
+.circle{width:260px;height:260px;border-radius:50%;background:var(--pri);transform:scale(.45)}
+.circle.in{animation:in 4s ease-in-out forwards}.circle.out{animation:out 6s ease-in-out forwards}
+@keyframes in{from{transform:scale(.45)}to{transform:scale(1)}}
+@keyframes out{from{transform:scale(1)}to{transform:scale(.45)}}
+.phase{text-align:center;font-size:1.8rem;font-weight:700}
+.disc{width:240px;height:240px;border-radius:50%;margin:16px auto}
+@media(prefers-reduced-motion:reduce){.circle.in,.circle.out{animation:none;transform:scale(.8)}}

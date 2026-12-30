@@ -1,6 +1,7 @@
 'use strict';
 const KEY = 'acproject.v1';
-const ICONS = ['1fac2','1f507','1f917','1f622','1f6bd','1f4a7','1f34e','23f8','1f6cf','1f3a7','1f4a1','1f912','1f915','1f621','1f628','1f92f','1f6b6','1f333','1f4ac','1f9f8','1f4d6','2753'];
+const ICONS = ['1fac2','1f507','1f917','1f622','1f6bd','1f4a7','1f34e','23f8','1f6cf','1f3a7','1f4a1','1f912','1f915','1f621','1f628','1f92f','1f6b6','1f333','1f4ac','1f9f8','1f4d6','2753',
+  '1f642','1f971','1faa5','1f455','1f37d','1f392','1f6bf','1f4da','1f3ae','1f634','2b50','1f9d8','1f4cb'];
 const MAX_ACTIVE = 4;
 
 const DEFAULTS = {
@@ -16,7 +17,14 @@ const DEFAULTS = {
   ],
   speech: 'Agora não consigo falar. Eu estou ouvindo. Por favor, espere um pouco.',
   style: 'crianca', theme: 'auto', voice: true, voiceName: '', rate: 0.9,
-  log: [], auth: null
+  log: [], auth: null,
+  helps: '', hurts: '', abc: [], done: [], doneDay: '', tokens: 0, tokenDay: '', goal: 5, reward: '',
+  routine: [
+    { id:'r1', title:'Escovar os dentes', icon:'1faa5' },
+    { id:'r2', title:'Trocar de roupa', icon:'1f455' },
+    { id:'r3', title:'Arrumar a mochila', icon:'1f392' }
+  ],
+  ft: { first:{ title:'Lição', icon:'1f4da' }, then:{ title:'Jogo', icon:'1f3ae' }, firstDone:false }
 };
 
 let state = load();
@@ -79,14 +87,18 @@ function home() {
       h('button', { type:'button', className:'icon', onclick:() => go('adulto'), 'aria-label':'Área do Adulto' }, img('1f512'))),
     h('div', { className:'stack' },
       h('button', { type:'button', className:'big', onclick:() => go('ajuda') }, img('1f198'), 'Ajuda'),
-      h('button', { type:'button', className:'mid', onclick:() => { record('Não consigo falar'); go('falar'); } }, img('1f4ac'), 'Não consigo falar'))
+      h('div', { className:'grid menu' },
+        tile('1f642', 'Sentimentos', () => go('sentimentos')),
+        tile('1f9d8', 'Acalmar', () => go('acalmar')),
+        tile('1f4cb', 'Rotina', () => go('rotina')),
+        tile('1f4ac', 'Não consigo falar', () => { record('Não consigo falar'); go('falar'); })))
   ];
 }
 function help() {
   return [ header('Ajuda'),
     h('div', { className:'grid' }, active().map((c, i) =>
-      h('button', { type:'button', className:'c' + i, onclick:() => { record(c.title); speak(c.phrase); go('cartao/' + c.id); } },
-        img(c.icon), c.title))),
+      h('button', { type:'button', className:'c' + i, onclick:() => { record(c.title); sayCard(c); go('cartao/' + c.id); } },
+        pic(c), c.title))),
     active().length ? null : h('p', {}, 'Nenhum cartão ativo. Chame um adulto.') ];
 }
 function cardView(id) {
@@ -95,11 +107,13 @@ function cardView(id) {
   const i = Math.max(0, active().indexOf(c));
   const plan = h('div', { className:'plan', hidden:true },
     h('h2', {}, 'Faça'), h('p', {}, c.doThis || 'Sem orientação cadastrada.'),
-    h('h2', {}, 'Evite'), h('p', {}, c.avoid || 'Sem orientação cadastrada.'));
+    h('h2', {}, 'Evite'), h('p', {}, c.avoid || 'Sem orientação cadastrada.'),
+    state.helps.trim() ? [h('h2', {}, 'Ajuda esta pessoa'), h('p', {}, state.helps)] : [],
+    state.hurts.trim() ? [h('h2', {}, 'Incomoda esta pessoa'), h('p', {}, state.hurts)] : []);
   return [ header(c.title, 'ajuda'),
-    h('div', { className:'show c' + i }, img(c.icon), h('strong', {}, c.phrase)),
+    h('div', { className:'show c' + i }, pic(c), h('strong', {}, c.phrase)),
     h('div', { className:'stack' },
-      state.voice ? btn('Ouvir de novo', () => speak(c.phrase)) : null,
+      state.voice ? btn('Ouvir de novo', () => sayCard(c)) : null,
       btn('Para o adulto', () => { plan.hidden = !plan.hidden; })),
     plan, sos() ];
 }
@@ -173,9 +187,10 @@ function admin() {
     h('h2', {}, `Cartões (${active().length} de ${MAX_ACTIVE} ativos)`),
     h('div', { className:'stack' },
       state.cards.map(c => h('button', { type:'button', className:'row', onclick:() => go('editar/' + c.id) },
-        img(c.icon), h('span', {}, c.title), c.active ? 'Ativo' : 'Oculto')),
+        pic(c), h('span', {}, c.title), c.active ? 'Ativo' : 'Oculto')),
       btn('+ Novo cartão', () => go('editar/novo'))),
     h('h2', {}, 'Não consigo falar'), h('label', {}, 'Frase mostrada', speech),
+    adminExtra(),
     h('h2', {}, 'Aparência'),
     h('div', { className:'stack' },
       select('Estilo', state.style, [['crianca','Infantil (8 a 11 anos)'], ['teen','Teen (12 a 18 anos)']], v => set('style', v)),
@@ -193,7 +208,7 @@ function admin() {
       h('ul', {}, state.log.slice(-50).reverse().map(e => h('li', {}, `${new Date(e.t).toLocaleString('pt-BR')} · ${e.label}`)))) : null,
     h('div', { className:'stack' }, state.log.length ? btn('Apagar registro', () => { if (confirm('Apagar todo o registro?')) set('log', []); }, 'danger') : null),
     h('h2', {}, 'Backup'),
-    h('p', { className:'mut' }, 'O arquivo contém cartões e registro de uso. Guarde em local seguro.'),
+    h('p', { className:'mut' }, 'O arquivo contém cartões, fotos, gravações, rotina e registros. Guarde em local seguro.'),
     h('div', { className:'stack' }, btn('Exportar backup', exportBackup),
       btn('Importar backup', () => { picking = true; file.click(); }), file),
     h('h2', {}, 'PIN'),
@@ -205,7 +220,7 @@ function admin() {
 }
 function editCard(id) {
   const old = state.cards.find(c => c.id === id);
-  const c = old ? { ...old } : { id:crypto.randomUUID(), title:'', phrase:'', icon:'2753', doThis:'', avoid:'', active:active().length < MAX_ACTIVE };
+  const c = old ? { ...old } : { id:crypto.randomUUID(), title:'', phrase:'', icon:'2753', doThis:'', avoid:'', photo:'', audio:'', active:active().length < MAX_ACTIVE };
   const text = (label, key, max, rows) => h('label', {}, label,
     h(rows ? 'textarea' : 'input', { value:c[key], maxLength:max, ...(rows ? { rows } : {}), oninput:(e) => { c[key] = e.target.value; } }));
   const icons = h('div', { className:'icons' }, ICONS.map(code =>
@@ -226,7 +241,7 @@ function editCard(id) {
   return [ header(old ? 'Editar cartão' : 'Novo cartão', 'adulto'),
     h('form', { className:'stack', onsubmit:submit },
       text('Título curto', 'title', 30), text('Frase falada', 'phrase', 160, 3),
-      h('strong', {}, 'Ícone'), icons,
+      h('strong', {}, 'Ícone'), icons, mediaFields(c),
       text('Plano do adulto: faça', 'doThis', 300, 4), text('Plano do adulto: evite', 'avoid', 300, 3),
       h('label', { className:'check' }, h('input', { type:'checkbox', checked:c.active, onchange:(e) => { c.active = e.target.checked; } }), 'Mostrar na tela de Ajuda'),
       msg, h('button', { type:'submit', className:'c0' }, 'Salvar'),
@@ -239,12 +254,19 @@ function editCard(id) {
 /* ---------- backup ---------- */
 function exportBackup() {
   const { auth, ...data } = state;
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type:'application/json' }));
-  const a = h('a', { href:url, download:`acproject-backup-${new Date().toISOString().slice(0, 10)}.json` });
-  a.click();
+  download(JSON.stringify(data, null, 2), 'application/json', `acproject-backup-${today()}.json`);
+}
+function download(content, type, name) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  h('a', { href:url, download:name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 const str = (v, max) => String(v ?? '').slice(0, max);
+function step(x, withId) {
+  const out = { title:str(x?.title, 40), icon:ICONS.includes(x?.icon) ? x.icon : '1f4cb' };
+  if (withId) out.id = /^[\w-]{1,40}$/.test(x?.id) ? x.id : crypto.randomUUID();
+  return out;
+}
 function sanitize(d) {
   if (!d || !Array.isArray(d.cards)) throw new Error('formato');
   let on = 0;
@@ -252,12 +274,23 @@ function sanitize(d) {
     cards:d.cards.slice(0, 50).map(c => ({
       id:/^[\w-]{1,40}$/.test(c.id) ? c.id : crypto.randomUUID(),
       title:str(c.title, 30), phrase:str(c.phrase, 160), doThis:str(c.doThis, 300), avoid:str(c.avoid, 300),
-      icon:ICONS.includes(c.icon) ? c.icon : '2753', active:c.active === true && ++on <= MAX_ACTIVE })),
+      icon:ICONS.includes(c.icon) ? c.icon : '2753',
+      photo:/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.photo) ? c.photo : '',
+      audio:/^data:audio\/[\w.+-]+(;codecs=[\w.,"-]+)?;base64,[A-Za-z0-9+/=]+$/.test(c.audio) ? c.audio : '', active:c.active === true && ++on <= MAX_ACTIVE })),
     speech:str(d.speech, 200) || DEFAULTS.speech,
     style:d.style === 'teen' ? 'teen' : 'crianca',
     theme:['auto','claro','escuro','baixo'].includes(d.theme) ? d.theme : 'auto',
     voice:d.voice !== false, voiceName:str(d.voiceName, 100),
     rate:[0.7, 0.9, 1.1].includes(d.rate) ? d.rate : 0.9,
+    helps:str(d.helps, 300), hurts:str(d.hurts, 300), reward:str(d.reward, 60),
+    goal:[3, 5, 8, 10].includes(d.goal) ? d.goal : 5,
+    tokens:Number.isInteger(d.tokens) ? Math.max(0, Math.min(d.tokens, 10)) : 0,
+    tokenDay:str(d.tokenDay, 10), doneDay:str(d.doneDay, 10),
+    done:(Array.isArray(d.done) ? d.done : []).slice(0, 20).map(x => str(x, 40)),
+    routine:(Array.isArray(d.routine) ? d.routine : DEFAULTS.routine).slice(0, 20).map(x => step(x, true)),
+    ft:{ first:step(d.ft?.first), then:step(d.ft?.then), firstDone:d.ft?.firstDone === true },
+    abc:(Array.isArray(d.abc) ? d.abc : []).slice(-500).filter(e => e && Number.isFinite(e.t))
+      .map(e => ({ t:e.t, a:str(e.a, 300), b:str(e.b, 300), c:str(e.c, 300), n:[0, 1, 2].includes(e.n) ? e.n : 1 })),
     log:(Array.isArray(d.log) ? d.log : []).slice(-1000).filter(e => e && Number.isFinite(e.t)).map(e => ({ t:e.t, label:str(e.label, 30) }))
   };
 }
@@ -275,21 +308,30 @@ async function importBackup(e) {
 
 /* ---------- rotas ---------- */
 function render() {
+  cleanup();
   const [route, id] = location.hash.slice(1).split('/');
-  const isAdmin = route === 'adulto' || route === 'editar';
+  const isAdmin = ['adulto', 'editar', 'abc'].includes(route);
   if (!isAdmin) { unlocked = false; if (route !== 'recuperar') resetting = false; }
   document.documentElement.dataset.theme = state.theme;
   document.documentElement.dataset.style = state.style;
   let view;
-  if (isAdmin) view = !state.auth || resetting ? createPin() : !unlocked ? login() : route === 'editar' ? editCard(id) : admin();
+  if (isAdmin) view = !state.auth || resetting ? createPin() : !unlocked ? login() : route === 'editar' ? editCard(id) : route === 'abc' ? abcScreen() : admin();
   else if (route === 'ajuda') view = help();
   else if (route === 'cartao') view = cardView(id);
   else if (route === 'falar') view = cantSpeak();
   else if (route === 'recuperar') view = recover();
+  else if (route === 'sentimentos') view = feelings();
+  else if (route === 'termometro') view = thermometer(id);
+  else if (route === 'acalmar') view = calm();
+  else if (route === 'respirar') view = breathe();
+  else if (route === 'pausa') view = timerScreen('Pausa', 'acalmar', 'A pausa terminou');
+  else if (route === 'rotina') view = routineScreen();
+  else if (route === 'primeiro') view = firstThen();
+  else if (route === 'transicao') view = timerScreen('Trocar de atividade', 'rotina', 'Hora de trocar de atividade');
   else view = home();
   app.replaceChildren(...view.flat().filter(Boolean));
 }
-addEventListener('hashchange', () => { if ('speechSynthesis' in window && !location.hash.startsWith('#cartao')) speechSynthesis.cancel(); render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { if (!location.hash.startsWith('#cartao')) stopAudio(); if ('speechSynthesis' in window && !location.hash.startsWith('#cartao')) speechSynthesis.cancel(); render(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && unlocked && !picking) { unlocked = false; go('inicio'); }
   if (!document.hidden) setTimeout(() => { picking = false; }, 1000);
